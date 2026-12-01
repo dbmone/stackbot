@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">StackBot</string>
+    <string name="a11y_label">StackBot</string>
+    <string name="a11y_desc">Нужна только для того, чтобы бот мог нажимать на экран в игре. Ничего не читает и никуда не отправляет.</string>
+</resources>
