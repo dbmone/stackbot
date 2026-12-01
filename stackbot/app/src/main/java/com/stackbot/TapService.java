@@ -38,6 +38,9 @@ public class TapService extends AccessibilityService {
         super.onDestroy();
     }
 
+    /** Счётчики для диагностики (показываются на панели). */
+    static volatile int dispatched, rejected, completed, cancelled;
+
     /** Тап в точке (x, y) в пикселях экрана. Касание начинается сразу, отпускание через 40 мс. */
     public boolean tap(float x, float y) {
         Path p = new Path();
@@ -45,6 +48,14 @@ public class TapService extends AccessibilityService {
         GestureDescription g = new GestureDescription.Builder()
                 .addStroke(new GestureDescription.StrokeDescription(p, 0, 40))
                 .build();
-        return dispatchGesture(g, null, null);
+        boolean ok = dispatchGesture(g, new GestureResultCallback() {
+            @Override
+            public void onCompleted(GestureDescription d) { completed++; }
+
+            @Override
+            public void onCancelled(GestureDescription d) { cancelled++; }
+        }, null);
+        if (ok) dispatched++; else rejected++;
+        return ok;
     }
 }

@@ -234,11 +234,13 @@ public class CaptureService extends Service {
                     try { Thread.sleep(1); } catch (InterruptedException ignored) { return; }
                 }
             }
-            TapService s = TapService.instance;
-            if (s != null && running) {
-                s.tap(x, y);
-                tapsSent++;
-            }
+            if (!running) return;
+            tapsSent++;
+            // жест отправляем из главного потока — так делает большинство рабочих примеров
+            main.postAtFrontOfQueue(() -> {
+                TapService s = TapService.instance;
+                if (s != null) s.tap(x, y);
+            });
         };
         long delayMs = (fireNs - System.nanoTime()) / 1_000_000L - 2;
         if (delayMs > 0) tapHandler.postDelayed(r, delayMs);
@@ -294,6 +296,7 @@ public class CaptureService extends Service {
         row.addView(playBtn);
         row.addView(button("−5", v -> nudge(-5)));
         row.addView(button("+5", v -> nudge(+5)));
+        row.addView(button("тест", v -> testTap()));
         row.addView(button("✕", v -> stopSelf()));
         panel.addView(row);
 
@@ -362,6 +365,22 @@ public class CaptureService extends Service {
         updateStatus();
     }
 
+    /** Тестовый тап в ту же точку, куда тапает бот: проверка, доходят ли касания до игры. */
+    private void testTap() {
+        TapService s = TapService.instance;
+        if (s == null) {
+            Toast.makeText(this, "Спецвозможность StackBot выключена", Toast.LENGTH_LONG).show();
+            return;
+        }
+        statusView.setText("Тест: уберите палец с экрана, тап через 1.5 с…");
+        main.removeCallbacks(statusTick);
+        main.postDelayed(() -> {
+            TapService t = TapService.instance;
+            if (t != null) t.tap(TAP_X * realW, TAP_Y * realH);
+        }, 1500);
+        main.postDelayed(statusTick, 2500);
+    }
+
     private void nudge(int ms) {
         if (core == null) return;
         core.cfg.latencyMs = Math.max(0f, core.cfg.latencyMs + ms);
@@ -386,8 +405,11 @@ public class CaptureService extends Service {
         } else if (TapService.instance == null) {
             s = "Спецвозможность выключилась —\nвключите «StackBot» снова";
         } else {
-            s = core.status() + "\nотправлено тапов: " + tapsSent;
+            s = core.status();
         }
+        s += "\nтапы: решил " + tapsSent + " · отправил " + TapService.dispatched
+                + " · выполнено " + TapService.completed + " · отменено " + TapService.cancelled
+                + " · отказ " + TapService.rejected;
         statusView.setText(s);
     }
 
